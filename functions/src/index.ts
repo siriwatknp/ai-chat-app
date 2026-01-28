@@ -8,25 +8,74 @@
  */
 
 import {setGlobalOptions} from "firebase-functions";
-import {onRequest} from "firebase-functions/https";
+import {onCall, HttpsError} from "firebase-functions/https";
+import {defineSecret} from "firebase-functions/params";
 import * as logger from "firebase-functions/logger";
 
-// Start writing functions
-// https://firebase.google.com/docs/functions/typescript
+const context7ApiKey = defineSecret("CONTEXT7_API_KEY");
 
-// For cost control, you can set the maximum number of containers that can be
-// running at the same time. This helps mitigate the impact of unexpected
-// traffic spikes by instead downgrading performance. This limit is a
-// per-function limit. You can override the limit for each function using the
-// `maxInstances` option in the function's options, e.g.
-// `onRequest({ maxInstances: 5 }, (req, res) => { ... })`.
-// NOTE: setGlobalOptions does not apply to functions using the v1 API. V1
-// functions should each use functions.runWith({ maxInstances: 10 }) instead.
-// In the v1 API, each function can only serve one request per container, so
-// this will be the maximum concurrent request count.
-setGlobalOptions({ maxInstances: 10 });
+setGlobalOptions({maxInstances: 10});
 
-// export const helloWorld = onRequest((request, response) => {
-//   logger.info("Hello logs!", {structuredData: true});
-//   response.send("Hello from Firebase!");
-// });
+interface Context7SearchResult {
+  id: string;
+  title: string;
+  description: string;
+  codeSnippets: number;
+  trustScore: number;
+  githubStars?: number;
+}
+
+interface Context7Response {
+  results: Context7SearchResult[];
+}
+
+export const searchContext7 = onCall(
+  {secrets: [context7ApiKey], cors: true},
+  async (request) => {
+    const {libraryName, query} = request.data;
+
+    if (!libraryName || !query) {
+      throw new HttpsError(
+        "invalid-argument",
+        "libraryName and query are required"
+      );
+    }
+
+    const apiKey = context7ApiKey.value();
+    if (!apiKey) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Context7 API key not configured"
+      );
+    }
+
+    const url = new URL("https://context7.com/api/v2/libs/search");
+    url.searchParams.set("libraryName", libraryName);
+    url.searchParams.set("query", query);
+
+    logger.info("Calling Context7 API", {libraryName, query});
+
+    const response = await fetch(url.toString(), {
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      logger.error("Context7 API error", {
+        status: response.status,
+        statusText: response.statusText,
+      });
+      throw new HttpsError(
+        "internal",
+        `Context7 API error: ${response.statusText}`
+      );
+    }
+
+    const data = await response.json() as Context7Response;
+    logger.info("Context7 API response", {resultCount: data.results?.length});
+
+    return data;
+  }
+);

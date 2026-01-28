@@ -23,7 +23,7 @@ npx shadcn@latest add https://www.mui-treasury.com/r/ai-elements.json
 npx shadcn@latest add https://www.mui-treasury.com/r/firebase-chat-transport.json
 ```
 
-- Simple text chat template, pull the source and copy source to replace in App.tsx
+- ~~Simple text chat template, pull the source and copy source to replace in App.tsx~~ ✅ Done
 
 ```bash
 npx shadcn@latest add https://www.mui-treasury.com/r/firebase-generate-text.json
@@ -41,21 +41,21 @@ npx shadcn@latest add https://www.mui-treasury.com/r/firebase-generate-text.json
 
 Firestore tools:
 
-- Create `getUserByName` tool - query users collection by `name` field
-- Create `getPostsByUserId` tool - query posts collection by `userId` field
-- Wire tools to Firebase AI Logic
+- ~~Create `getUserByName` tool - query users collection by `name` field~~ ✅ Done
+- ~~Create `getPostsByUserId` tool - query posts collection by `userId` field~~ ✅ Done
+- ~~Wire tools to Firebase AI Logic~~ ✅ Done
 
 Context7 tool via Cloud Function:
 
-- Create Cloud Function endpoint for Context7 search
-- Use Context7 API: https://context7.com/docs/api-reference/search/search-for-libraries
-- Create `searchLibraryDocs` tool that calls the Cloud Function
-- Handle API key securely via Firebase secrets
+- ~~Create Cloud Function endpoint for Context7 search~~ ✅ Done
+- ~~Use Context7 API: https://context7.com/docs/api-reference/search/search-for-libraries~~ ✅ Done
+- ~~Create `searchLibraryDocs` tool that calls the Cloud Function~~ ✅ Done
+- ~~Handle API key securely via Firebase secrets~~ ✅ Done
 
 Multi-tool demonstration:
 
-- Test user posts flow (2 sequential tool calls)
-- Test Context7 search independently
+- ~~Test user posts flow (2 sequential tool calls)~~ ✅ Done
+- ~~Test Context7 search independently~~ ✅ Done
 
 ### Phase 3: Reasoning (Thinking)
 
