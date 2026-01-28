@@ -4,7 +4,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import { useChat } from "@ai-sdk/react";
+import { UIMessage, useChat } from "@ai-sdk/react";
 import { SearchIcon, CopyIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
 import { app } from "@/lib/firebase-setup";
 import { FirebaseChatTransport } from "@/mui-treasury/firebase/firebase-chat-transport";
@@ -40,6 +40,7 @@ import {
   Suggestion,
   Suggestions,
 } from "@/mui-treasury/components/ai-suggestion";
+import { GroundingMetadata } from "firebase/ai";
 
 const SUGGESTED_PROMPTS = [
   "What are the latest AI developments in 2024?",
@@ -69,7 +70,9 @@ Respond in a clear and helpful manner using Markdown format.`,
     [],
   );
 
-  const { messages, status, error, sendMessage, stop, regenerate } = useChat({
+  const { messages, status, error, sendMessage, stop, regenerate } = useChat<
+    UIMessage<GroundingMetadata>
+  >({
     id: "firebase-google-search",
     transport: transport!,
   });
@@ -281,7 +284,8 @@ Respond in a clear and helpful manner using Markdown format.`,
                           )}
                         {/* Google Search Entry Point (required) */}
                         {message.role === "assistant" &&
-                          message.metadata?.searchEntryPoint?.renderedContent && (
+                          message.metadata?.searchEntryPoint
+                            ?.renderedContent && (
                             <Box
                               sx={{ mt: 2 }}
                               dangerouslySetInnerHTML={{
