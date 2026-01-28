@@ -2,10 +2,10 @@ import React, { useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
+import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import { useChat } from "@ai-sdk/react";
-import { ImageIcon, CopyIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
-import { ResponseModality } from "firebase/ai";
+import { SearchIcon, CopyIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
 import { app } from "@/lib/firebase-setup";
 import { FirebaseChatTransport } from "@/mui-treasury/firebase/firebase-chat-transport";
 import {
@@ -42,10 +42,10 @@ import {
 } from "@/mui-treasury/components/ai-suggestion";
 
 const SUGGESTED_PROMPTS = [
-  "Draw a cute cat wearing a space helmet",
-  "Create a watercolor painting of a sunset over mountains",
-  "Generate an illustration of a cozy coffee shop interior",
-  "Describe this image in detail",
+  "What are the latest AI developments in 2024?",
+  "Who won the most recent Super Bowl?",
+  "What's the current weather in Tokyo?",
+  "Latest news about renewable energy",
 ];
 
 export default function App() {
@@ -57,25 +57,20 @@ export default function App() {
         ? new FirebaseChatTransport({
             firebaseApp: app,
             modelParams: {
-              model: "gemini-2.5-flash-image",
-              systemInstruction: `You are a creative AI assistant specialized in generating and analyzing images.
-When the user asks you to create, draw, or generate an image, produce the image they request.
-When the user shares an image, analyze it thoroughly and provide detailed insights.
-Always respond in a clear and helpful manner.`,
-              generationConfig: {
-                responseModalities: [
-                  ResponseModality.TEXT,
-                  ResponseModality.IMAGE,
-                ],
-              },
+              model: "gemini-2.5-flash",
+              systemInstruction: `You are a helpful AI assistant with access to Google Search for up-to-date information.
+When answering questions about current events, recent news, or real-time data, use Google Search to provide accurate and timely information.
+Always cite your sources when providing information from search results.
+Respond in a clear and helpful manner using Markdown format.`,
             },
+            enableGoogleSearch: true,
           })
         : null,
     [],
   );
 
   const { messages, status, error, sendMessage, stop, regenerate } = useChat({
-    id: "firebase-multimodal",
+    id: "firebase-google-search",
     transport: transport!,
   });
 
@@ -158,12 +153,12 @@ Always respond in a clear and helpful manner.`,
                   color: "text.tertiary",
                 }}
               >
-                <ImageIcon size={48} />
+                <SearchIcon size={48} />
                 <Typography variant="h4" sx={{ fontWeight: 500 }}>
-                  Image AI
+                  Search AI
                 </Typography>
                 <Typography color="text.secondary">
-                  Generate or analyze images
+                  Ask anything - powered by Google Search
                 </Typography>
               </Box>
             ) : (
@@ -232,6 +227,69 @@ Always respond in a clear and helpful manner.`,
                             </Action>
                           </Actions>
                         )}
+                        {/* Google Search Grounding Citations */}
+                        {message.role === "assistant" &&
+                          message.metadata?.groundingChunks && (
+                            <Box sx={{ mt: 2 }}>
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  color: "text.secondary",
+                                  fontWeight: 500,
+                                  display: "block",
+                                  mb: 0.5,
+                                }}
+                              >
+                                Sources:
+                              </Typography>
+                              <Box
+                                sx={{
+                                  display: "flex",
+                                  flexWrap: "wrap",
+                                  gap: 0.5,
+                                }}
+                              >
+                                {(
+                                  message.metadata.groundingChunks as Array<{
+                                    web?: { uri: string; title: string };
+                                  }>
+                                ).map((chunk, idx) =>
+                                  chunk.web ? (
+                                    <Link
+                                      key={idx}
+                                      href={chunk.web.uri}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      sx={{
+                                        fontSize: "0.75rem",
+                                        px: 1,
+                                        py: 0.25,
+                                        bgcolor: "action.hover",
+                                        borderRadius: 1,
+                                        textDecoration: "none",
+                                        "&:hover": {
+                                          bgcolor: "action.selected",
+                                        },
+                                      }}
+                                    >
+                                      {chunk.web.title}
+                                    </Link>
+                                  ) : null,
+                                )}
+                              </Box>
+                            </Box>
+                          )}
+                        {/* Google Search Entry Point (required) */}
+                        {message.role === "assistant" &&
+                          message.metadata?.searchEntryPoint?.renderedContent && (
+                            <Box
+                              sx={{ mt: 2 }}
+                              dangerouslySetInnerHTML={{
+                                __html: message.metadata.searchEntryPoint
+                                  .renderedContent as string,
+                              }}
+                            />
+                          )}
                       </MessageContent>
                     </Message>
                   );
@@ -307,7 +365,7 @@ Always respond in a clear and helpful manner.`,
         </PromptInputAttachments>
         <PromptInputBody>
           <PromptInputTextarea
-            placeholder="Ask anything or upload an image..."
+            placeholder="Ask anything - I'll search for you..."
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             disabled={status === "submitted" || error != null}

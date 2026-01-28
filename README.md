@@ -75,7 +75,7 @@ Multi-tool demonstration:
 
 **template**: https://www.mui-treasury.com/r/firebase-google-search-grouding.json
 
-- Grounding + citations display
+- ~~Grounding + citations display~~ ✅ Done
 
 ### Phase 6: Polish & Docs
 
