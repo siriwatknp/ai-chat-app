@@ -49,10 +49,15 @@ import {
   ToolInput,
   ToolOutput,
 } from "@/mui-treasury/components/ai-tool";
+import {
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+} from "@/mui-treasury/components/ai-reasoning";
 
 const SUGGESTED_PROMPTS = [
+  "Explain quantum computing in simple terms",
   "Show me posts from Leanne Graham",
-  "Get posts by Ervin Howell",
   "Search React hooks documentation",
 ];
 
@@ -65,11 +70,18 @@ export default function App() {
         ? new FirebaseChatTransport({
             firebaseApp: app,
             modelParams: {
-              model: "gemini-2.5-flash-lite",
-              systemInstruction: `You are a helpful AI assistant with access to tools.
+              model: "gemini-2.5-flash",
+              systemInstruction: `You are a helpful AI assistant that thinks through problems step by step.
+You have access to tools for querying user data and searching library documentation.
 When the user asks about posts from a user, first use getUserByName to find the user, then use getPostsByUserId with the user's id.
 When the user asks to search for library documentation, use searchLibraryDocs tool.
 Always respond in a concise and clear manner using Markdown format.`,
+              generationConfig: {
+                thinkingConfig: {
+                  includeThoughts: true,
+                  thinkingBudget: 2048,
+                },
+              },
             },
             tools: {
               getUserByName: tool({
@@ -224,16 +236,15 @@ Always respond in a concise and clear manner using Markdown format.`,
               >
                 <Bot size={48} />
                 <Typography variant="h4" sx={{ fontWeight: 500 }}>
-                  Tool Calling
+                  AI Assistant
                 </Typography>
                 <Typography color="text.secondary">
-                  Ask about posts from users
+                  Ask anything - I'll think it through
                 </Typography>
               </Box>
             ) : (
               <Box sx={{ display: "flex", flexDirection: "column" }}>
                 {messages.map((message) => {
-                  console.log("Message parts:", message);
                   const messageText = message.parts
                     ?.filter((part) => part.type === "text")
                     .map((part) => part.text)
@@ -246,6 +257,24 @@ Always respond in a concise and clear manner using Markdown format.`,
                       />
                       <MessageContent variant="flat">
                         {message.parts?.map((part, index) => {
+                          if (part.type === "reasoning") {
+                            const reasoningPart = part as {
+                              type: "reasoning";
+                              text: string;
+                              state?: "streaming" | "done";
+                            };
+                            return (
+                              <Reasoning
+                                key={index}
+                                isStreaming={reasoningPart.state === "streaming"}
+                              >
+                                <ReasoningTrigger />
+                                <ReasoningContent>
+                                  {reasoningPart.text}
+                                </ReasoningContent>
+                              </Reasoning>
+                            );
+                          }
                           if (part.type === "text") {
                             if (
                               message.role === "assistant" &&
@@ -376,7 +405,7 @@ Always respond in a concise and clear manner using Markdown format.`,
       <PromptInput onSubmit={handleSubmit}>
         <PromptInputBody>
           <PromptInputTextarea
-            placeholder="Ask about posts from users..."
+            placeholder="Ask anything..."
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             disabled={status === "submitted" || error != null}

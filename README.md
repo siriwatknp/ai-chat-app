@@ -61,8 +61,8 @@ Multi-tool demonstration:
 
 **template**: https://www.mui-treasury.com/r/firebase-thinking-model.json
 
-- Gemini thinking mode
-- Collapsible reasoning UI
+- ~~Gemini thinking mode~~ ✅ Done
+- ~~Collapsible reasoning UI~~ ✅ Done
 
 ### Phase 4: Multimodal
 
