@@ -69,7 +69,7 @@ Multi-tool demonstration:
 **template**: https://www.mui-treasury.com/r/firebase-image-generation.json
 **template2**: https://www.mui-treasury.com/r/firebase-analyze-image.json
 
-- Image upload + text → Gemini
+- ~~Image upload + text → Gemini~~ ✅ Done
 
 ### Phase 5: Google Search Grounding
 

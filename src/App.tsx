@@ -4,18 +4,9 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import { useChat } from "@ai-sdk/react";
-import { stepCountIs, tool } from "ai";
-import { Bot, CopyIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
-import { z } from "zod";
-import {
-  collection,
-  query,
-  where,
-  getDocs,
-  type DocumentData,
-} from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
-import { app, db, functions } from "@/lib/firebase-setup";
+import { ImageIcon, CopyIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
+import { ResponseModality } from "firebase/ai";
+import { app } from "@/lib/firebase-setup";
 import { FirebaseChatTransport } from "@/mui-treasury/firebase/firebase-chat-transport";
 import {
   Conversation,
@@ -30,10 +21,17 @@ import {
 import { Loader } from "@/mui-treasury/components/ai-loader";
 import {
   PromptInput,
+  PromptInputActionAddAttachments,
+  PromptInputActionMenu,
+  PromptInputActionMenuContent,
+  PromptInputActionMenuTrigger,
+  PromptInputAttachment,
+  PromptInputAttachments,
   PromptInputBody,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputToolbar,
+  PromptInputTools,
   type PromptInputMessage,
 } from "@/mui-treasury/components/ai-prompt-input";
 import { Response } from "@/mui-treasury/components/ai-response";
@@ -42,23 +40,12 @@ import {
   Suggestion,
   Suggestions,
 } from "@/mui-treasury/components/ai-suggestion";
-import {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
-} from "@/mui-treasury/components/ai-tool";
-import {
-  Reasoning,
-  ReasoningContent,
-  ReasoningTrigger,
-} from "@/mui-treasury/components/ai-reasoning";
 
 const SUGGESTED_PROMPTS = [
-  "Explain quantum computing in simple terms",
-  "Show me posts from Leanne Graham",
-  "Search React hooks documentation",
+  "Draw a cute cat wearing a space helmet",
+  "Create a watercolor painting of a sunset over mountains",
+  "Generate an illustration of a cozy coffee shop interior",
+  "Describe this image in detail",
 ];
 
 export default function App() {
@@ -66,98 +53,29 @@ export default function App() {
 
   const transport = React.useMemo(
     () =>
-      app && db && functions
+      app
         ? new FirebaseChatTransport({
             firebaseApp: app,
             modelParams: {
-              model: "gemini-2.5-flash",
-              systemInstruction: `You are a helpful AI assistant that thinks through problems step by step.
-You have access to tools for querying user data and searching library documentation.
-When the user asks about posts from a user, first use getUserByName to find the user, then use getPostsByUserId with the user's id.
-When the user asks to search for library documentation, use searchLibraryDocs tool.
-Always respond in a concise and clear manner using Markdown format.`,
+              model: "gemini-2.5-flash-image",
+              systemInstruction: `You are a creative AI assistant specialized in generating and analyzing images.
+When the user asks you to create, draw, or generate an image, produce the image they request.
+When the user shares an image, analyze it thoroughly and provide detailed insights.
+Always respond in a clear and helpful manner.`,
               generationConfig: {
-                thinkingConfig: {
-                  includeThoughts: true,
-                  thinkingBudget: 2048,
-                },
+                responseModalities: [
+                  ResponseModality.TEXT,
+                  ResponseModality.IMAGE,
+                ],
               },
             },
-            tools: {
-              getUserByName: tool({
-                description:
-                  "Get a user by their name from the users collection",
-                inputSchema: z.object({
-                  name: z.string().describe("The user's name to search for"),
-                }),
-                execute: async ({ name }) => {
-                  const usersRef = collection(db!, "users");
-                  const q = query(usersRef, where("name", "==", name));
-                  const snapshot = await getDocs(q);
-                  if (snapshot.empty) {
-                    return { error: `No user found with name: ${name}` };
-                  }
-                  const doc = snapshot.docs[0];
-                  return { id: doc.id, ...doc.data() } as DocumentData;
-                },
-              }),
-              getPostsByUserId: tool({
-                description:
-                  "Get all posts by a user ID from the posts collection",
-                inputSchema: z.object({
-                  userId: z.string().describe("The user's ID"),
-                }),
-                execute: async ({ userId }) => {
-                  const postsRef = collection(db!, "posts");
-                  const q = query(postsRef, where("userId", "==", userId));
-                  const snapshot = await getDocs(q);
-                  if (snapshot.empty) {
-                    return {
-                      posts: [],
-                      message: `No posts found for user ID: ${userId}`,
-                    };
-                  }
-                  const posts = snapshot.docs.map((doc) => ({
-                    id: doc.id,
-                    ...doc.data(),
-                  }));
-                  return { posts };
-                },
-              }),
-              searchLibraryDocs: tool({
-                description:
-                  "Search for library documentation using Context7. Use this when users ask about library docs, how to use a library, or need code examples.",
-                inputSchema: z.object({
-                  libraryName: z
-                    .string()
-                    .describe(
-                      "The library name to search for (e.g., 'react', 'vue', 'express')",
-                    ),
-                  query: z
-                    .string()
-                    .describe("The specific question or topic to search for"),
-                }),
-                execute: async ({ libraryName, query: searchQuery }) => {
-                  const searchContext7 = httpsCallable(
-                    functions!,
-                    "searchContext7",
-                  );
-                  const result = await searchContext7({
-                    libraryName,
-                    query: searchQuery,
-                  });
-                  return result.data;
-                },
-              }),
-            },
-            stopWhen: stepCountIs(5),
           })
         : null,
     [],
   );
 
   const { messages, status, error, sendMessage, stop, regenerate } = useChat({
-    id: "firebase-tool-calling",
+    id: "firebase-multimodal",
     transport: transport!,
   });
 
@@ -166,10 +84,16 @@ Always respond in a concise and clear manner using Markdown format.`,
     event: React.FormEvent,
   ) => {
     event.preventDefault();
-    const text = message.text?.trim();
-    if (!text) return;
+    const hasText = message.text?.trim();
+    const hasFiles = message.files && message.files.length > 0;
 
-    sendMessage({ text });
+    if (hasText && hasFiles) {
+      sendMessage({ text: message.text!, files: message.files });
+    } else if (hasText) {
+      sendMessage({ text: message.text! });
+    } else if (hasFiles) {
+      sendMessage({ files: message.files! });
+    }
     setInputValue("");
   };
 
@@ -234,12 +158,12 @@ Always respond in a concise and clear manner using Markdown format.`,
                   color: "text.tertiary",
                 }}
               >
-                <Bot size={48} />
+                <ImageIcon size={48} />
                 <Typography variant="h4" sx={{ fontWeight: 500 }}>
-                  AI Assistant
+                  Image AI
                 </Typography>
                 <Typography color="text.secondary">
-                  Ask anything - I'll think it through
+                  Generate or analyze images
                 </Typography>
               </Box>
             ) : (
@@ -257,24 +181,6 @@ Always respond in a concise and clear manner using Markdown format.`,
                       />
                       <MessageContent variant="flat">
                         {message.parts?.map((part, index) => {
-                          if (part.type === "reasoning") {
-                            const reasoningPart = part as {
-                              type: "reasoning";
-                              text: string;
-                              state?: "streaming" | "done";
-                            };
-                            return (
-                              <Reasoning
-                                key={index}
-                                isStreaming={reasoningPart.state === "streaming"}
-                              >
-                                <ReasoningTrigger />
-                                <ReasoningContent>
-                                  {reasoningPart.text}
-                                </ReasoningContent>
-                              </Reasoning>
-                            );
-                          }
                           if (part.type === "text") {
                             if (
                               message.role === "assistant" &&
@@ -290,29 +196,22 @@ Always respond in a concise and clear manner using Markdown format.`,
                             );
                           }
                           if (
-                            part.type.startsWith("tool-") &&
-                            "state" in part &&
-                            "input" in part
+                            part.type === "file" &&
+                            part.mediaType?.startsWith("image/")
                           ) {
                             return (
-                              <Box key={index} sx={{ my: 1 }}>
-                                <Tool>
-                                  <ToolHeader
-                                    type={part.type as `tool-${string}`}
-                                    state={part.state}
-                                  />
-                                  <ToolContent>
-                                    <ToolInput input={part.input} />
-                                    {"output" in part &&
-                                      (part.output || part.errorText) && (
-                                        <ToolOutput
-                                          output={part.output}
-                                          errorText={part.errorText}
-                                        />
-                                      )}
-                                  </ToolContent>
-                                </Tool>
-                              </Box>
+                              <Box
+                                key={index}
+                                component="img"
+                                src={part.url}
+                                alt={part.filename || "image"}
+                                sx={{
+                                  maxWidth: "100%",
+                                  height: "auto",
+                                  borderRadius: 2,
+                                  my: 1,
+                                }}
+                              />
                             );
                           }
                           return null;
@@ -402,16 +301,27 @@ Always respond in a concise and clear manner using Markdown format.`,
         </Box>
       )}
 
-      <PromptInput onSubmit={handleSubmit}>
+      <PromptInput onSubmit={handleSubmit} accept="image/*" multiple>
+        <PromptInputAttachments>
+          {(attachment) => <PromptInputAttachment data={attachment} />}
+        </PromptInputAttachments>
         <PromptInputBody>
           <PromptInputTextarea
-            placeholder="Ask anything..."
+            placeholder="Ask anything or upload an image..."
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             disabled={status === "submitted" || error != null}
           />
         </PromptInputBody>
         <PromptInputToolbar>
+          <PromptInputTools>
+            <PromptInputActionMenu>
+              <PromptInputActionMenuTrigger />
+              <PromptInputActionMenuContent>
+                <PromptInputActionAddAttachments />
+              </PromptInputActionMenuContent>
+            </PromptInputActionMenu>
+          </PromptInputTools>
           {status === "streaming" || status === "submitted" ? (
             <Button
               variant="outlined"
