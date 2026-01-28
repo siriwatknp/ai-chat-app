@@ -31,20 +31,49 @@ npx shadcn@latest add https://www.mui-treasury.com/r/firebase-generate-text.json
 
 ### Phase 2: Tool Calling
 
-- Firestore tools: `getUsers`, `getPosts`
-- Context7 tool via Cloud Function
-- Multi-tool demonstration
+**template**: https://www.mui-treasury.com/r/firebase-tool-calling.json
+**Demo**: "Show me posts from [user name]" → triggers multi-tool chain:
+
+1. `getUserByName(name)` → returns user object with `id`
+2. `getPostsByUserId(id)` → returns posts array
+
+**Tasks**:
+
+Firestore tools:
+
+- Create `getUserByName` tool - query users collection by `name` field
+- Create `getPostsByUserId` tool - query posts collection by `userId` field
+- Wire tools to Firebase AI Logic
+
+Context7 tool via Cloud Function:
+
+- Create Cloud Function endpoint for Context7 search
+- Use Context7 API: https://context7.com/docs/api-reference/search/search-for-libraries
+- Create `searchLibraryDocs` tool that calls the Cloud Function
+- Handle API key securely via Firebase secrets
+
+Multi-tool demonstration:
+
+- Test user posts flow (2 sequential tool calls)
+- Test Context7 search independently
 
 ### Phase 3: Reasoning (Thinking)
+
+**template**: https://www.mui-treasury.com/r/firebase-thinking-model.json
 
 - Gemini thinking mode
 - Collapsible reasoning UI
 
 ### Phase 4: Multimodal
 
+**template**: https://www.mui-treasury.com/r/firebase-image-generation.json
+**template2**: https://www.mui-treasury.com/r/firebase-analyze-image.json
+
 - Image upload + text → Gemini
 
 ### Phase 5: Google Search Grounding
+
+**template**: https://www.mui-treasury.com/r/firebase-google-search-grouding.json
 
 - Grounding + citations display
 
